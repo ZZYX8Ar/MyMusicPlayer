@@ -1,0 +1,7 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(curl -sI \"https://music.163.com/song/media/outer/url?id=185809\")"
+    ]
+  }
+}
