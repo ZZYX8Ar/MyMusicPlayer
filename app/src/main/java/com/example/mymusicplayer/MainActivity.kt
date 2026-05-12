@@ -6,11 +6,13 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.shape.CircleShape // 刚才报错就是缺这一行
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.MusicNote
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material3.*
@@ -23,29 +25,44 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import coil.compose.AsyncImage
-import com.example.mymusicplayer.model.mockSongList
+import com.example.mymusicplayer.ui.screens.FavoriteScreen
+import com.example.mymusicplayer.ui.screens.HomeScreen
 import com.example.mymusicplayer.ui.screens.PlayerDetailScreen
-import com.example.mymusicplayer.ui.screens.SongListScreen
 import com.example.mymusicplayer.ui.theme.MyMusicPlayerTheme
+import com.example.mymusicplayer.ui.theme.NetEaseRed
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
 
-        // 初始化全局大脑 (ViewModel)
         val viewModel = MusicViewModel(this)
 
         setContent {
-            MyMusicPlayerTheme {
-                Box(modifier = Modifier.fillMaxSize()) {
-                    // 1. 底层：歌单列表
-                    SongListScreen(onSongClick = { song ->
-                        viewModel.play(song)
-                    })
+            MyMusicPlayerTheme(darkTheme = true) {
+                var currentScreen by remember { mutableStateOf(Screen.HOME) }
 
-                    // 2. 中层：底部播放控制条 (只有在有歌曲播放时才显示)
+                Box(modifier = Modifier.fillMaxSize()) {
+                    when (currentScreen) {
+                        Screen.HOME -> {
+                            HomeScreen(
+                                viewModel = viewModel,
+                                onSongClick = { song -> viewModel.play(song) },
+                                onFavoriteClick = { song -> viewModel.toggleFavorite(song) },
+                                onShowFavorites = { currentScreen = Screen.FAVORITES }
+                            )
+                        }
+                        Screen.FAVORITES -> {
+                            FavoriteScreen(
+                                favoriteSongs = viewModel.favoriteSongs,
+                                onSongClick = { song -> viewModel.play(song) },
+                                onRemoveFavorite = { song -> viewModel.toggleFavorite(song) },
+                                onBack = { currentScreen = Screen.HOME }
+                            )
+                        }
+                    }
+
+                    // 底部播放控制条
                     viewModel.currentSong?.let { song ->
                         Box(
                             modifier = Modifier.fillMaxSize(),
@@ -60,25 +77,34 @@ class MainActivity : ComponentActivity() {
                         }
                     }
 
-                    // 3. 顶层：全屏详情页
+                    // 全屏详情页
                     if (viewModel.showDetail && viewModel.currentSong != null) {
-                        // 找到当前歌曲在列表中的索引，方便切歌
-                        val currentIndex = mockSongList.indexOf(viewModel.currentSong)
+                        val currentIndex = viewModel.songList.indexOf(viewModel.currentSong)
+                        val listSize = viewModel.songList.size
 
                         PlayerDetailScreen(
                             song = viewModel.currentSong!!,
                             player = viewModel.musicPlayer,
                             onBack = { viewModel.showDetail = false },
                             onNext = {
-                                val nextIndex = (currentIndex + 1) % mockSongList.size
-                                viewModel.play(mockSongList[nextIndex])
+                                if (listSize > 0) {
+                                    val nextIndex = (currentIndex + 1) % listSize
+                                    viewModel.play(viewModel.songList[nextIndex])
+                                }
                             },
                             onPrevious = {
-                                val prevIndex = if (currentIndex > 0) currentIndex - 1 else mockSongList.size - 1
-                                viewModel.play(mockSongList[prevIndex])
+                                if (listSize > 0) {
+                                    val prevIndex = if (currentIndex > 0) currentIndex - 1 else listSize - 1
+                                    viewModel.play(viewModel.songList[prevIndex])
+                                }
+                            },
+                            isFavorite = viewModel.isFavorite(viewModel.currentSong!!),
+                            onToggleFavorite = { viewModel.toggleFavorite(viewModel.currentSong!!) },
+                            onSeekToSong = { clickedSong ->
+                                // 从播放列表点击歌曲：更新歌单并播放
+                                viewModel.playFromPlaylist(clickedSong, viewModel.songList)
                             }
                         )
-                        // 处理物理返回键，关闭详情页而不是退出 App
                         BackHandler {
                             viewModel.showDetail = false
                         }
@@ -87,6 +113,10 @@ class MainActivity : ComponentActivity() {
             }
         }
     }
+}
+
+enum class Screen {
+    HOME, FAVORITES
 }
 
 @Composable
@@ -110,17 +140,21 @@ fun MiniPlayer(
             modifier = Modifier.padding(horizontal = 12.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            // 迷你封面
-            AsyncImage(
-                model = song.coverUrl,
-                contentDescription = null,
+            Box(
                 modifier = Modifier
                     .size(44.dp)
-                    .clip(CircleShape),
-                contentScale = ContentScale.Crop
-            )
+                    .clip(CircleShape)
+                    .background(NetEaseRed.copy(alpha = 0.15f)),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    Icons.Default.MusicNote,
+                    contentDescription = null,
+                    tint = NetEaseRed,
+                    modifier = Modifier.size(22.dp)
+                )
+            }
 
-            // 歌名和歌手
             Column(
                 modifier = Modifier
                     .weight(1f)
@@ -141,7 +175,6 @@ fun MiniPlayer(
                 )
             }
 
-            // 播放/暂停按钮
             IconButton(onClick = onToggle) {
                 Icon(
                     imageVector = if (isPlaying) Icons.Default.Pause else Icons.Default.PlayArrow,

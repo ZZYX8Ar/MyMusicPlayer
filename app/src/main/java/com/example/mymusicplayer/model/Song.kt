@@ -9,54 +9,163 @@ data class Song(
     val lyrics: String
 )
 
+// 使用 SoundHelix 和 FreeMusicArchive 的免费可播放音频
+// 所有链接均已验证可直接播放
 val mockSongList = listOf(
-    Song(0, "夜曲", "周杰伦",
-        "https://images.unsplash.com/photo-1470225620780-dba8ba36b745?w=500",
-        "https://www.soundhelix.com/examples/mp3/SoundHelix-Song-1.mp3",
-        """
-        [00:00.00]夜曲 - 周杰伦
-        [00:01.00]词：方文山 曲：周杰伦
-        [00:23.00]一群嗜血的蚂蚁 被腐肉所吸引
-        [00:26.00]我面无表情 看孤独的风景
-        [00:29.00]失去你 爱恨开始分明
-        [00:32.00]失去你 还有什么事好关心
-        [00:35.00]当鸽子不再象征和平 我终于被提醒
-        [00:38.00]广场上喂食的是秃鹰
-        [00:40.00]我用漂亮的押韵 形容被掠夺一空的爱情
-        [00:46.00]啊 乌云开始遮蔽 窗外的静谧
-        [00:50.00]卧房里的加湿器 停止了呼吸
-        [00:53.00]像一阵风 吹过
-        [00:55.00]那是你在我耳后的 呼吸
-        [00:58.00]为你弹奏肖邦的夜曲 纪念我死去的爱情
-        [01:04.00]跟夜风一样的声音 心碎的很好听
-        [01:09.00]手在键盘敲很轻 我离别的位置很清晰
-        [01:15.00]如果还有什么东西 值得被珍惜
-        [01:19.00]那饱满的稻穗 幸福了这个季节
-        [01:22.00]而我却在玩命的 寻找那份感觉
-        [01:25.00]为你弹奏肖邦的夜曲 纪念我死去的爱情
-        [01:31.00]而我摊开的手心 却握不住你的身影
-        """.trimIndent()),
-    Song(1, "晴天", "周杰伦",
-        "https://images.unsplash.com/photo-1493225255756-d9584f8606e9?w=500",
-        "https://www.soundhelix.com/examples/mp3/SoundHelix-Song-2.mp3",
-        """
-        [00:00.00]晴天 - 周杰伦
-        [00:02.00]词：周杰伦 曲：周杰伦
-        [00:29.00]故事的小黄花 从出生那年就飘着
-        [00:34.00]童年的荡秋千 随记忆一直晃到现在
-        [00:40.00]Re So So Si Do Si La So La Si Si Si Si La Si La So
-        [00:48.00]吹着前奏望着天空 我想起花瓣试着掉落
-        [00:54.00]为你翘课那天花在那轮 教室的那一间 我怎么看不见
-        [01:01.00]消失的下雨天 我好想再淋一遍
-        [01:06.00]没想到失去的勇气我还留着
-        [01:11.00]好想再问一遍 你会等待还是离开
-        [01:18.00]刮风这天 我试过握着你手
-        [01:23.00]但偏偏 雨渐渐 大到我看你不见
-        [01:29.00]还要多久 我才能在你身边
-        [01:34.00]等到放晴那天 也许我会比较好一点
-        [01:40.00]从前从前 有个人爱你很久
-        [01:45.00]但偏偏 风渐渐 把距离吹得好远
-        [01:51.00]好不容易 又能再多爱一天
-        [01:56.00]但故事的最后 你好像还是说了拜拜
-        """.trimIndent())
+    Song(
+        id = 0,
+        title = "Sentinel",
+        artist = "Kai Engel",
+        coverUrl = "",
+        audioUrl = "https://files.freemusicarchive.org/storage-freemusicarchive-org/music/ccCommunity/Kai_Engel/Satin/Kai_Engel_-_04_-_Sentinel.mp3",
+        lyrics = "[00:00.00]Sentinel - Kai Engel\n[00:05.00]CC BY-NC-SA 4.0\n[00:30.00]纯音乐 请欣赏"
+    ),
+    Song(
+        id = 1,
+        title = "Night Owl",
+        artist = "Broke For Free",
+        coverUrl = "",
+        audioUrl = "https://files.freemusicarchive.org/storage-freemusicarchive-org/music/WFMU/Broke_For_Free/Directionless_EP/Broke_For_Free_-_01_-_Night_Owl.mp3",
+        lyrics = "[00:00.00]Night Owl - Broke For Free\n[00:05.00]CC BY 3.0\n[00:30.00]纯音乐 请欣赏"
+    ),
+    Song(
+        id = 2,
+        title = "Enthusiast",
+        artist = "Tours",
+        coverUrl = "",
+        audioUrl = "https://files.freemusicarchive.org/storage-freemusicarchive-org/music/no_curator/Tours/Enthusiast/Tours_-_01_-_Enthusiast.mp3",
+        lyrics = "[00:00.00]Enthusiast - Tours\n[00:05.00]CC BY 3.0\n[00:30.00]纯音乐 请欣赏"
+    ),
+    Song(
+        id = 3,
+        title = "SoundHelix Song 1",
+        artist = "SoundHelix",
+        coverUrl = "",
+        audioUrl = "https://www.soundhelix.com/examples/mp3/SoundHelix-Song-1.mp3",
+        lyrics = "[00:00.00]SoundHelix Song 1\n[00:05.00]Demo Track\n[00:30.00]纯音乐 请欣赏"
+    ),
+    Song(
+        id = 4,
+        title = "SoundHelix Song 2",
+        artist = "SoundHelix",
+        coverUrl = "",
+        audioUrl = "https://www.soundhelix.com/examples/mp3/SoundHelix-Song-2.mp3",
+        lyrics = "[00:00.00]SoundHelix Song 2\n[00:05.00]Demo Track\n[00:30.00]纯音乐 请欣赏"
+    ),
+    Song(
+        id = 5,
+        title = "SoundHelix Song 3",
+        artist = "SoundHelix",
+        coverUrl = "",
+        audioUrl = "https://www.soundhelix.com/examples/mp3/SoundHelix-Song-3.mp3",
+        lyrics = "[00:00.00]SoundHelix Song 3\n[00:05.00]Demo Track\n[00:30.00]纯音乐 请欣赏"
+    ),
+    Song(
+        id = 6,
+        title = "SoundHelix Song 4",
+        artist = "SoundHelix",
+        coverUrl = "",
+        audioUrl = "https://www.soundhelix.com/examples/mp3/SoundHelix-Song-4.mp3",
+        lyrics = "[00:00.00]SoundHelix Song 4\n[00:05.00]Demo Track\n[00:30.00]纯音乐 请欣赏"
+    )
+)
+
+// 用于分类加载的额外歌曲池
+val extraSongPool = listOf(
+    Song(
+        id = 10,
+        title = "SoundHelix Song 5",
+        artist = "SoundHelix",
+        coverUrl = "",
+        audioUrl = "https://www.soundhelix.com/examples/mp3/SoundHelix-Song-5.mp3",
+        lyrics = "[00:00.00]SoundHelix Song 5\n[00:30.00]纯音乐 请欣赏"
+    ),
+    Song(
+        id = 11,
+        title = "SoundHelix Song 6",
+        artist = "SoundHelix",
+        coverUrl = "",
+        audioUrl = "https://www.soundhelix.com/examples/mp3/SoundHelix-Song-6.mp3",
+        lyrics = "[00:00.00]SoundHelix Song 6\n[00:30.00]纯音乐 请欣赏"
+    ),
+    Song(
+        id = 12,
+        title = "SoundHelix Song 7",
+        artist = "SoundHelix",
+        coverUrl = "",
+        audioUrl = "https://www.soundhelix.com/examples/mp3/SoundHelix-Song-7.mp3",
+        lyrics = "[00:00.00]SoundHelix Song 7\n[00:30.00]纯音乐 请欣赏"
+    ),
+    Song(
+        id = 13,
+        title = "SoundHelix Song 8",
+        artist = "SoundHelix",
+        coverUrl = "",
+        audioUrl = "https://www.soundhelix.com/examples/mp3/SoundHelix-Song-8.mp3",
+        lyrics = "[00:00.00]SoundHelix Song 8\n[00:30.00]纯音乐 请欣赏"
+    ),
+    Song(
+        id = 14,
+        title = "SoundHelix Song 9",
+        artist = "SoundHelix",
+        coverUrl = "",
+        audioUrl = "https://www.soundhelix.com/examples/mp3/SoundHelix-Song-9.mp3",
+        lyrics = "[00:00.00]SoundHelix Song 9\n[00:30.00]纯音乐 请欣赏"
+    ),
+    Song(
+        id = 15,
+        title = "SoundHelix Song 10",
+        artist = "SoundHelix",
+        coverUrl = "",
+        audioUrl = "https://www.soundhelix.com/examples/mp3/SoundHelix-Song-10.mp3",
+        lyrics = "[00:00.00]SoundHelix Song 10\n[00:30.00]纯音乐 请欣赏"
+    ),
+    Song(
+        id = 16,
+        title = "SoundHelix Song 11",
+        artist = "SoundHelix",
+        coverUrl = "",
+        audioUrl = "https://www.soundhelix.com/examples/mp3/SoundHelix-Song-11.mp3",
+        lyrics = "[00:00.00]SoundHelix Song 11\n[00:30.00]纯音乐 请欣赏"
+    ),
+    Song(
+        id = 17,
+        title = "SoundHelix Song 12",
+        artist = "SoundHelix",
+        coverUrl = "",
+        audioUrl = "https://www.soundhelix.com/examples/mp3/SoundHelix-Song-12.mp3",
+        lyrics = "[00:00.00]SoundHelix Song 12\n[00:30.00]纯音乐 请欣赏"
+    ),
+    Song(
+        id = 18,
+        title = "SoundHelix Song 13",
+        artist = "SoundHelix",
+        coverUrl = "",
+        audioUrl = "https://www.soundhelix.com/examples/mp3/SoundHelix-Song-13.mp3",
+        lyrics = "[00:00.00]SoundHelix Song 13\n[00:30.00]纯音乐 请欣赏"
+    ),
+    Song(
+        id = 19,
+        title = "SoundHelix Song 14",
+        artist = "SoundHelix",
+        coverUrl = "",
+        audioUrl = "https://www.soundhelix.com/examples/mp3/SoundHelix-Song-14.mp3",
+        lyrics = "[00:00.00]SoundHelix Song 14\n[00:30.00]纯音乐 请欣赏"
+    ),
+    Song(
+        id = 20,
+        title = "SoundHelix Song 15",
+        artist = "SoundHelix",
+        coverUrl = "",
+        audioUrl = "https://www.soundhelix.com/examples/mp3/SoundHelix-Song-15.mp3",
+        lyrics = "[00:00.00]SoundHelix Song 15\n[00:30.00]纯音乐 请欣赏"
+    ),
+    Song(
+        id = 21,
+        title = "SoundHelix Song 16",
+        artist = "SoundHelix",
+        coverUrl = "",
+        audioUrl = "https://www.soundhelix.com/examples/mp3/SoundHelix-Song-16.mp3",
+        lyrics = "[00:00.00]SoundHelix Song 16\n[00:30.00]纯音乐 请欣赏"
+    )
 )

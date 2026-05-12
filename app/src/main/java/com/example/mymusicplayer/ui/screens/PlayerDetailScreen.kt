@@ -15,26 +15,22 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import coil.compose.AsyncImage
 import com.example.mymusicplayer.model.Song
-import com.example.mymusicplayer.model.mockSongList
 import com.example.mymusicplayer.player.MyMusicPlayer
+import com.example.mymusicplayer.ui.theme.NetEaseRed
 import kotlinx.coroutines.delay
 import java.util.Locale
 
-// --- 数据模型与解析 ---
+// --- 歌词解析 ---
 data class LyricLine(val timeMs: Long, val content: String)
 
 fun parseLyrics(lrc: String): List<LyricLine> {
@@ -54,6 +50,14 @@ fun parseLyrics(lrc: String): List<LyricLine> {
     return lines
 }
 
+fun formatTime(ms: Long): String {
+    val totalSeconds = ms / 1000
+    return String.format(Locale.getDefault(), "%02d:%02d", totalSeconds / 60, totalSeconds % 60)
+}
+
+// ============================================================
+// 播放详情页
+// ============================================================
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun PlayerDetailScreen(
@@ -61,221 +65,608 @@ fun PlayerDetailScreen(
     player: MyMusicPlayer,
     onBack: () -> Unit,
     onNext: () -> Unit,
-    onPrevious: () -> Unit
+    onPrevious: () -> Unit,
+    isFavorite: Boolean = false,
+    onToggleFavorite: () -> Unit = {},
+    onSeekToSong: (Song) -> Unit = {}
 ) {
     val isPlaying = player.isPlayingState
     var showLyrics by remember { mutableStateOf(false) }
     var showPlaylist by remember { mutableStateOf(false) }
 
-    // 进度条相关状态
-    var currentPos by remember { mutableLongStateOf(player.getCurrentPosition()) }
-    var totalDuration by remember { mutableLongStateOf(player.getDuration()) }
+    var currentPos by remember { mutableLongStateOf(0L) }
+    var totalDuration by remember { mutableLongStateOf(0L) }
     var isDragging by remember { mutableStateOf(false) }
     var dragPosition by remember { mutableFloatStateOf(0f) }
 
-    // 1. 唱片旋转动画
-    val rotationAnim = remember { Animatable(0f) }
-    LaunchedEffect(isPlaying) {
-        if (isPlaying) {
-            while (true) {
-                rotationAnim.snapTo((rotationAnim.value + 0.4f) % 360f)
-                delay(16)
-            }
-        }
-    }
-
-    // 2. 唱针位置动画
-    val needleRotation by animateFloatAsState(
-        targetValue = if (isPlaying) 0f else -30f,
-        animationSpec = tween(500), label = ""
-    )
-
-    // 3. 进度同步：拖动时不更新，播放时每300ms更新一次
+    // 进度同步
     LaunchedEffect(isPlaying, isDragging) {
         while (true) {
             if (!isDragging) {
                 currentPos = player.getCurrentPosition()
                 totalDuration = player.getDuration()
             }
-            delay(300)
+            delay(200)
         }
     }
 
-    Box(modifier = Modifier.fillMaxSize().background(Color.Black)) {
-        // 背景毛玻璃
-        AsyncImage(
-            model = song.coverUrl,
-            contentDescription = null,
-            contentScale = ContentScale.Crop,
-            modifier = Modifier.fillMaxSize().blur(80.dp).graphicsLayer(alpha = 0.5f)
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(
+                Brush.verticalGradient(
+                    colors = listOf(
+                        Color(0xFF1A1A2E),
+                        Color(0xFF16213E),
+                        Color(0xFF0F0F23)
+                    )
+                )
+            )
+    ) {
+        // 背景装饰光晕
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(
+                    Brush.radialGradient(
+                        colors = listOf(
+                            NetEaseRed.copy(alpha = 0.08f),
+                            Color.Transparent
+                        ),
+                        radius = 600f
+                    )
+                )
         )
-        Box(modifier = Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color.Transparent, Color.Black))))
 
-        Column(modifier = Modifier.fillMaxSize().systemBarsPadding()) {
-            // 顶部
-            TopBar(song, onBack)
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .systemBarsPadding()
+        ) {
+            // 顶部导航栏
+            PlayerTopBar(song = song, onBack = onBack)
 
-            // 中间内容：点击切换唱片/歌词
+            // 中间内容区
             Box(
-                modifier = Modifier.weight(1f).fillMaxWidth().clickable(
-                    interactionSource = remember { MutableInteractionSource() },
-                    indication = null
-                ) { showLyrics = !showLyrics },
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxWidth()
+                    .clickable(
+                        interactionSource = remember { MutableInteractionSource() },
+                        indication = null
+                    ) { showLyrics = !showLyrics },
                 contentAlignment = Alignment.Center
             ) {
                 if (!showLyrics) {
-                    DiscView(song.coverUrl, rotationAnim.value, needleRotation)
+                    AlbumCoverView(song = song, isPlaying = isPlaying)
                 } else {
-                    LyricsDisplay(song.lyrics, currentPos)
+                    LyricsView(
+                        lyrics = song.lyrics,
+                        currentPos = currentPos,
+                        onSeek = { player.seekTo(it) }
+                    )
                 }
             }
 
-            // 底部控制
-            Column(modifier = Modifier.fillMaxWidth().padding(bottom = 40.dp)) {
-                // 时间显示
-                Row(
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = 25.dp),
-                    horizontalArrangement = Arrangement.SpaceBetween
-                ) {
-                    Text(formatTime(if(isDragging) dragPosition.toLong() else currentPos), color = Color.White.copy(0.6f), fontSize = 12.sp)
-                    Text(formatTime(totalDuration), color = Color.White.copy(0.6f), fontSize = 12.sp)
-                }
-
-                // 进度条修复：增加拖动逻辑
-                Slider(
-                    value = if (isDragging) dragPosition else currentPos.toFloat(),
-                    onValueChange = {
-                        isDragging = true
-                        dragPosition = it
-                    },
-                    onValueChangeFinished = {
+            // 底部控制区
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 24.dp)
+                    .padding(bottom = 32.dp)
+            ) {
+                // 进度条
+                PlayerProgressBar(
+                    currentPos = if (isDragging) dragPosition.toLong() else currentPos,
+                    totalDuration = totalDuration,
+                    isDragging = isDragging,
+                    dragPosition = dragPosition,
+                    onDragStart = { isDragging = true },
+                    onDrag = { dragPosition = it },
+                    onDragEnd = {
                         isDragging = false
                         player.seekTo(dragPosition.toLong())
-                    },
-                    valueRange = 0f..totalDuration.toFloat().coerceAtLeast(1f),
-                    modifier = Modifier.padding(horizontal = 20.dp),
-                    colors = SliderDefaults.colors(thumbColor = Color.White, activeTrackColor = Color.White)
+                    }
                 )
 
-                // 控制按钮
-                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {
-                    Icon(Icons.Default.FavoriteBorder, null, tint = Color.White)
-                    IconButton(onClick = onPrevious) { Icon(Icons.Default.SkipPrevious, null, tint = Color.White, modifier = Modifier.size(45.dp)) }
+                Spacer(modifier = Modifier.height(24.dp))
 
-                    IconButton(
-                        onClick = { player.togglePlay() },
-                        modifier = Modifier.size(70.dp).background(Color.White.copy(0.1f), CircleShape).border(1.dp, Color.White.copy(0.3f), CircleShape)
-                    ) {
-                        Icon(if (isPlaying) Icons.Default.Pause else Icons.Default.PlayArrow, null, tint = Color.White, modifier = Modifier.size(40.dp))
-                    }
-
-                    IconButton(onClick = onNext) { Icon(Icons.Default.SkipNext, null, tint = Color.White, modifier = Modifier.size(45.dp)) }
-                    IconButton(onClick = { showPlaylist = true }) {
-                        Icon(Icons.AutoMirrored.Filled.List, null, tint = Color.White, modifier = Modifier.size(30.dp))
-                    }
-                }
+                // 播放控制按钮
+                PlayerControls(
+                    isPlaying = isPlaying,
+                    isFavorite = isFavorite,
+                    onTogglePlay = { player.togglePlay() },
+                    onPrevious = onPrevious,
+                    onNext = onNext,
+                    onToggleFavorite = onToggleFavorite,
+                    onShowPlaylist = { showPlaylist = true }
+                )
             }
         }
 
-        // 播放列表
+        // 播放列表底部弹出
         if (showPlaylist) {
             ModalBottomSheet(
                 onDismissRequest = { showPlaylist = false },
-                containerColor = Color(0xFF1A1A1A)
+                containerColor = Color(0xFF1A1A2E)
             ) {
-                PlaylistSheetContent(currentSongId = song.id)
+                PlaylistSheetContent(
+                    currentSongId = song.id,
+                    playlist = com.example.mymusicplayer.model.mockSongList + com.example.mymusicplayer.model.extraSongPool,
+                    onSongClick = { clickedSong ->
+                        showPlaylist = false
+                        onSeekToSong(clickedSong)
+                    }
+                )
+            }
+        }
+
+        // 播放错误提示
+        player.errorMessage?.let { error ->
+            Snackbar(
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .padding(16.dp),
+                containerColor = Color(0xFFD32F2F),
+                contentColor = Color.White
+            ) {
+                Text(text = error, fontSize = 14.sp)
             }
         }
     }
 }
 
+// --- 顶部导航栏 ---
 @Composable
-fun DiscView(coverUrl: String, rotation: Float, needleRotation: Float) {
-    Box(contentAlignment = Alignment.TopCenter, modifier = Modifier.fillMaxHeight()) {
-        // 胶片
-        Box(
-            modifier = Modifier
-                .padding(top = 100.dp)
-                .size(320.dp)
-                .rotate(rotation)
-                .background(Color(0xFF111111), CircleShape)
-                .border(10.dp, Color(0xFF222222), CircleShape)
-        ) {
-            AsyncImage(
-                model = coverUrl,
-                contentDescription = null,
-                modifier = Modifier.size(210.dp).clip(CircleShape).align(Alignment.Center),
-                contentScale = ContentScale.Crop
+fun PlayerTopBar(song: Song, onBack: () -> Unit) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 8.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        IconButton(onClick = onBack) {
+            Icon(
+                Icons.Default.KeyboardArrowDown,
+                contentDescription = "返回",
+                tint = Color.White,
+                modifier = Modifier.size(30.dp)
             )
         }
-        // 唱针
-        Canvas(modifier = Modifier.size(100.dp, 180.dp).offset(x = 50.dp).rotate(needleRotation)) {
-            drawLine(Color.White, Offset(50f, 0f), Offset(50f, 220f), strokeWidth = 8f)
-            drawCircle(Color.Gray, radius = 22f, center = Offset(50f, 0f))
-            drawCircle(Color.White, radius = 12f, center = Offset(50f, 240f))
+
+        Column(
+            horizontalAlignment = Alignment.CenterHorizontally,
+            modifier = Modifier.weight(1f)
+        ) {
+            Text(
+                text = song.title,
+                color = Color.White,
+                fontSize = 16.sp,
+                fontWeight = FontWeight.Bold,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+            Text(
+                text = song.artist,
+                color = Color.White.copy(alpha = 0.6f),
+                fontSize = 13.sp,
+                maxLines = 1
+            )
+        }
+
+        IconButton(onClick = { }) {
+            Icon(
+                Icons.Default.Share,
+                contentDescription = "分享",
+                tint = Color.White.copy(alpha = 0.7f),
+                modifier = Modifier.size(24.dp)
+            )
         }
     }
 }
 
+// --- 唱片封面视图 ---
 @Composable
-fun LyricsDisplay(lyrics: String, currentPos: Long) {
+fun AlbumCoverView(song: Song, isPlaying: Boolean) {
+    val infiniteTransition = rememberInfiniteTransition(label = "rotation")
+    val rotation by infiniteTransition.animateFloat(
+        initialValue = 0f,
+        targetValue = 360f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 10000, easing = LinearEasing),
+            repeatMode = RepeatMode.Restart
+        ),
+        label = "rotation"
+    )
+
+    val displayRotation = if (isPlaying) rotation else 0f
+
+    Column(
+        horizontalAlignment = Alignment.CenterHorizontally,
+        modifier = Modifier.padding(horizontal = 40.dp)
+    ) {
+        Box(
+            modifier = Modifier.size(280.dp),
+            contentAlignment = Alignment.Center
+        ) {
+            // 唱片背景
+            Box(
+                modifier = Modifier
+                    .size(280.dp)
+                    .rotate(displayRotation)
+                    .clip(CircleShape)
+                    .background(
+                        Brush.radialGradient(
+                            colors = listOf(
+                                Color(0xFF2A2A3E),
+                                Color(0xFF1A1A2E),
+                                Color(0xFF0F0F23)
+                            )
+                        )
+                    )
+                    .border(
+                        width = 3.dp,
+                        brush = Brush.sweepGradient(
+                            colors = listOf(
+                                NetEaseRed.copy(alpha = 0.3f),
+                                Color.White.copy(alpha = 0.05f),
+                                NetEaseRed.copy(alpha = 0.3f),
+                                Color.White.copy(alpha = 0.05f)
+                            )
+                        ),
+                        shape = CircleShape
+                    ),
+                contentAlignment = Alignment.Center
+            ) {
+                // 封面图片区域
+                Box(
+                    modifier = Modifier
+                        .size(180.dp)
+                        .clip(CircleShape)
+                        .background(
+                            Brush.radialGradient(
+                                colors = listOf(
+                                    NetEaseRed.copy(alpha = 0.3f),
+                                    NetEaseRed.copy(alpha = 0.1f)
+                                )
+                            )
+                        ),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        Icons.Default.MusicNote,
+                        contentDescription = null,
+                        tint = Color.White.copy(alpha = 0.5f),
+                        modifier = Modifier.size(60.dp)
+                    )
+                }
+            }
+
+            // 中心点
+            Box(
+                modifier = Modifier
+                    .size(20.dp)
+                    .clip(CircleShape)
+                    .background(Color(0xFF0F0F23))
+                    .border(2.dp, Color.White.copy(alpha = 0.1f), CircleShape)
+            )
+        }
+
+        Spacer(modifier = Modifier.height(24.dp))
+
+        Text(
+            text = song.title,
+            color = Color.White,
+            fontSize = 22.sp,
+            fontWeight = FontWeight.Bold,
+            textAlign = TextAlign.Center,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
+        )
+        Spacer(modifier = Modifier.height(4.dp))
+        Text(
+            text = song.artist,
+            color = Color.White.copy(alpha = 0.5f),
+            fontSize = 15.sp,
+            textAlign = TextAlign.Center,
+            maxLines = 1
+        )
+
+        Spacer(modifier = Modifier.height(16.dp))
+        Text(
+            text = "点击切换歌词",
+            color = Color.White.copy(alpha = 0.25f),
+            fontSize = 12.sp
+        )
+    }
+}
+
+// --- 进度条 ---
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun PlayerProgressBar(
+    currentPos: Long,
+    totalDuration: Long,
+    isDragging: Boolean,
+    dragPosition: Float,
+    onDragStart: () -> Unit,
+    onDrag: (Float) -> Unit,
+    onDragEnd: () -> Unit
+) {
+    Column {
+        Slider(
+            value = if (isDragging) dragPosition else currentPos.toFloat().coerceAtLeast(0f),
+            onValueChange = { onDrag(it) },
+            onValueChangeFinished = { onDragEnd() },
+            valueRange = 0f..totalDuration.toFloat().coerceAtLeast(1f),
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(24.dp),
+            colors = SliderDefaults.colors(
+                thumbColor = NetEaseRed,
+                activeTrackColor = NetEaseRed,
+                inactiveTrackColor = Color.White.copy(alpha = 0.15f)
+            ),
+            thumb = {
+                Box(
+                    modifier = Modifier
+                        .size(if (isDragging) 16.dp else 12.dp)
+                        .clip(CircleShape)
+                        .background(NetEaseRed)
+                        .border(2.dp, Color.White.copy(alpha = 0.3f), CircleShape)
+                )
+            }
+        )
+
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            Text(
+                text = formatTime(currentPos),
+                color = Color.White.copy(alpha = 0.4f),
+                fontSize = 11.sp
+            )
+            Text(
+                text = formatTime(totalDuration),
+                color = Color.White.copy(alpha = 0.4f),
+                fontSize = 11.sp
+            )
+        }
+    }
+}
+
+// --- 播放控制按钮 ---
+@Composable
+fun PlayerControls(
+    isPlaying: Boolean,
+    isFavorite: Boolean,
+    onTogglePlay: () -> Unit,
+    onPrevious: () -> Unit,
+    onNext: () -> Unit,
+    onToggleFavorite: () -> Unit,
+    onShowPlaylist: () -> Unit
+) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.SpaceEvenly,
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        // 收藏
+        IconButton(onClick = onToggleFavorite) {
+            Icon(
+                imageVector = if (isFavorite) Icons.Default.Favorite else Icons.Default.FavoriteBorder,
+                contentDescription = "收藏",
+                tint = if (isFavorite) NetEaseRed else Color.White.copy(alpha = 0.6f),
+                modifier = Modifier.size(26.dp)
+            )
+        }
+
+        // 上一首
+        IconButton(onClick = onPrevious) {
+            Icon(
+                Icons.Default.SkipPrevious,
+                contentDescription = "上一首",
+                tint = Color.White,
+                modifier = Modifier.size(36.dp)
+            )
+        }
+
+        // 播放/暂停
+        Box(
+            modifier = Modifier
+                .size(64.dp)
+                .clip(CircleShape)
+                .background(NetEaseRed)
+                .clickable { onTogglePlay() },
+            contentAlignment = Alignment.Center
+        ) {
+            Icon(
+                imageVector = if (isPlaying) Icons.Default.Pause else Icons.Default.PlayArrow,
+                contentDescription = if (isPlaying) "暂停" else "播放",
+                tint = Color.White,
+                modifier = Modifier.size(32.dp)
+            )
+        }
+
+        // 下一首
+        IconButton(onClick = onNext) {
+            Icon(
+                Icons.Default.SkipNext,
+                contentDescription = "下一首",
+                tint = Color.White,
+                modifier = Modifier.size(36.dp)
+            )
+        }
+
+        // 播放列表
+        IconButton(onClick = onShowPlaylist) {
+            Icon(
+                Icons.AutoMirrored.Filled.List,
+                contentDescription = "播放列表",
+                tint = Color.White.copy(alpha = 0.6f),
+                modifier = Modifier.size(26.dp)
+            )
+        }
+    }
+}
+
+// --- 歌词视图 ---
+@Composable
+fun LyricsView(
+    lyrics: String,
+    currentPos: Long,
+    onSeek: (Long) -> Unit = {}
+) {
     val lyricLines = remember(lyrics) { parseLyrics(lyrics) }
     val listState = rememberLazyListState()
+
+    if (lyricLines.isEmpty()) {
+        Box(
+            modifier = Modifier.fillMaxSize(),
+            contentAlignment = Alignment.Center
+        ) {
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                Icon(
+                    Icons.Default.MusicNote,
+                    contentDescription = null,
+                    tint = Color.White.copy(alpha = 0.2f),
+                    modifier = Modifier.size(48.dp)
+                )
+                Spacer(modifier = Modifier.height(12.dp))
+                Text(
+                    text = "暂无歌词",
+                    color = Color.White.copy(alpha = 0.3f),
+                    fontSize = 16.sp
+                )
+            }
+        }
+        return
+    }
+
     val activeIndex = lyricLines.indexOfLast { currentPos >= it.timeMs }
 
     LaunchedEffect(activeIndex) {
         if (activeIndex >= 0) {
-            listState.animateScrollToItem(activeIndex, scrollOffset = -400)
+            listState.animateScrollToItem(
+                index = activeIndex.coerceAtMost(lyricLines.size - 1),
+                scrollOffset = -300
+            )
         }
     }
 
     LazyColumn(
         state = listState,
-        modifier = Modifier.fillMaxSize(),
+        modifier = Modifier
+            .fillMaxSize()
+            .padding(horizontal = 24.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
-        contentPadding = PaddingValues(vertical = 300.dp)
+        contentPadding = PaddingValues(vertical = 200.dp)
     ) {
         itemsIndexed(lyricLines) { index, line ->
             val isActive = index == activeIndex
+            val alpha = when {
+                isActive -> 1f
+                kotlin.math.abs(index - activeIndex) <= 2 -> 0.5f
+                else -> 0.25f
+            }
+            val fontSize = if (isActive) 20.sp else 16.sp
+            val fontWeight = if (isActive) FontWeight.Bold else FontWeight.Normal
+
             Text(
                 text = line.content,
-                color = if (isActive) Color.White else Color.White.copy(alpha = 0.4f),
-                fontSize = if (isActive) 22.sp else 18.sp,
-                fontWeight = if (isActive) FontWeight.Bold else FontWeight.Normal,
-                modifier = Modifier.padding(vertical = 14.dp, horizontal = 40.dp),
+                color = Color.White.copy(alpha = alpha),
+                fontSize = fontSize,
+                fontWeight = fontWeight,
+                modifier = Modifier
+                    .padding(vertical = 10.dp)
+                    .clickable { onSeek(line.timeMs) },
                 textAlign = TextAlign.Center,
-                lineHeight = 30.sp
+                lineHeight = 28.sp
             )
         }
     }
 }
 
+// --- 播放列表底部弹出 ---
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun TopBar(song: Song, onBack: () -> Unit) {
-    Row(modifier = Modifier.fillMaxWidth().padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
-        IconButton(onClick = onBack) { Icon(Icons.Default.KeyboardArrowDown, null, tint = Color.White, modifier = Modifier.size(32.dp)) }
-        Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.weight(1f)) {
-            Text(song.title, color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold)
-            Text(song.artist, color = Color.White.copy(0.7f), fontSize = 14.sp)
-        }
-        Icon(Icons.Default.MoreVert, null, tint = Color.White)
-    }
-}
-
-@Composable
-fun PlaylistSheetContent(currentSongId: Int) {
-    Column(modifier = Modifier.fillMaxWidth().padding(16.dp).heightIn(max = 450.dp)) {
-        Text("当前播放队列", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 18.sp)
+fun PlaylistSheetContent(
+    currentSongId: Int,
+    playlist: List<Song>,
+    onSongClick: (Song) -> Unit = {}
+) {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(16.dp)
+            .heightIn(max = 450.dp)
+    ) {
+        Text(
+            text = "当前播放队列 (${playlist.size}首)",
+            color = Color.White,
+            fontWeight = FontWeight.Bold,
+            fontSize = 18.sp
+        )
         Spacer(modifier = Modifier.height(16.dp))
         LazyColumn {
-            itemsIndexed(mockSongList) { _, song ->
-                Row(modifier = Modifier.fillMaxWidth().padding(vertical = 12.dp)) {
-                    Text(
-                        text = song.title,
-                        color = if (song.id == currentSongId) Color(0xFF00E676) else Color.White,
-                        modifier = Modifier.weight(1f)
-                    )
-                    Text(text = song.artist, color = Color.Gray, fontSize = 12.sp)
+            itemsIndexed(playlist) { index, song ->
+                val isCurrentSong = song.id == currentSongId
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clickable { onSongClick(song) }
+                        .background(
+                            if (isCurrentSong) NetEaseRed.copy(alpha = 0.08f)
+                            else Color.Transparent,
+                            androidx.compose.foundation.shape.RoundedCornerShape(8.dp)
+                        )
+                        .padding(horizontal = 12.dp, vertical = 12.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    // 序号或播放指示器
+                    if (isCurrentSong) {
+                        Icon(
+                            Icons.Default.GraphicEq,
+                            contentDescription = null,
+                            tint = NetEaseRed,
+                            modifier = Modifier.size(18.dp)
+                        )
+                    } else {
+                        Text(
+                            text = "${index + 1}",
+                            color = Color.White.copy(alpha = 0.3f),
+                            fontSize = 14.sp,
+                            modifier = Modifier.width(18.dp),
+                            textAlign = TextAlign.Center
+                        )
+                    }
+                    Spacer(modifier = Modifier.width(12.dp))
+
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = song.title,
+                            color = if (isCurrentSong) NetEaseRed else Color.White,
+                            fontSize = 15.sp,
+                            fontWeight = if (isCurrentSong) FontWeight.Bold else FontWeight.Normal,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                        Text(
+                            text = song.artist,
+                            color = Color.White.copy(alpha = 0.4f),
+                            fontSize = 12.sp,
+                            maxLines = 1
+                        )
+                    }
+
+                    if (isCurrentSong) {
+                        Text(
+                            text = "播放中",
+                            color = NetEaseRed.copy(alpha = 0.7f),
+                            fontSize = 11.sp
+                        )
+                    }
                 }
             }
         }
@@ -283,7 +674,3 @@ fun PlaylistSheetContent(currentSongId: Int) {
     }
 }
 
-fun formatTime(ms: Long): String {
-    val totalSeconds = ms / 1000
-    return String.format(Locale.getDefault(), "%02d:%02d", totalSeconds / 60, totalSeconds % 60)
-}
