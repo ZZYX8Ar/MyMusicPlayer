@@ -57,7 +57,7 @@ dependencies {
     debugImplementation(libs.androidx.compose.ui.test.manifest)
 
     // --- 下面是我们要加的 ---
-    // 1. Media3 播放器库（Google 官方音频引擎）
+    // 1. Media3 播放器库（Google 官方音频引擎，内置 FLAC/MP3/AAC 支持）
     val media3Version = "1.3.1"
     implementation("androidx.media3:media3-exoplayer:$media3Version")
     implementation("androidx.media3:media3-session:$media3Version")
@@ -69,7 +69,12 @@ dependencies {
     // 3. 网络请求库（用来获取在线歌库）
     implementation("com.squareup.retrofit2:retrofit:2.11.0")
     implementation("com.squareup.retrofit2:converter-gson:2.11.0")
+    implementation("com.squareup.okhttp3:okhttp:4.12.0")
+    implementation("com.squareup.okhttp3:logging-interceptor:4.12.0")
 
     // 添加下面这一行，解决 SkipPrevious 和 SkipNext 找不到的问题
     implementation("androidx.compose.material:material-icons-extended")
+
+    // 协程
+    implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.8.1")
 }

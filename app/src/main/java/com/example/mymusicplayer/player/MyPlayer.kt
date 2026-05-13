@@ -15,6 +15,10 @@ class MyMusicPlayer(context: Context) {
     var isPlayingState by mutableStateOf(false)
         private set
     var errorMessage by mutableStateOf<String?>(null)
+        private set
+
+    /** 播放完成回调 — 用于自动下一首 */
+    var onSongEnded: (() -> Unit)? = null
 
     init {
         exoPlayer.addListener(object : Player.Listener {
@@ -29,6 +33,14 @@ class MyMusicPlayer(context: Context) {
                     }
                     Player.STATE_ENDED -> {
                         isPlayingState = false
+                        // 歌曲播放完毕，自动触发下一首
+                        onSongEnded?.invoke()
+                    }
+                    Player.STATE_BUFFERING -> {
+                        // 缓冲中，不处理
+                    }
+                    Player.STATE_IDLE -> {
+                        // 空闲状态
                     }
                 }
             }
@@ -40,7 +52,14 @@ class MyMusicPlayer(context: Context) {
         })
     }
 
+    /**
+     * 播放指定 URL 的音频
+     */
     fun playSong(url: String) {
+        if (url.isBlank()) {
+            errorMessage = "音频地址为空"
+            return
+        }
         errorMessage = null
         try {
             exoPlayer.stop()
@@ -54,10 +73,16 @@ class MyMusicPlayer(context: Context) {
         }
     }
 
+    /**
+     * 播放/暂停切换
+     */
     fun togglePlay() {
         if (exoPlayer.isPlaying) {
             exoPlayer.pause()
         } else {
+            if (exoPlayer.playbackState == Player.STATE_IDLE) {
+                exoPlayer.prepare()
+            }
             exoPlayer.play()
         }
     }

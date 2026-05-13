@@ -13,13 +13,13 @@ import androidx.compose.ui.platform.LocalView
 import androidx.core.view.WindowCompat
 
 private val DarkColorScheme = darkColorScheme(
-    primary = NetEaseRed,
+    primary = SakuraPink,
     onPrimary = Color.White,
-    primaryContainer = NetEaseRedDark,
+    primaryContainer = SakuraPinkDark,
     onPrimaryContainer = Color.White,
-    secondary = NetEaseRedLight,
+    secondary = LavenderPurple,
     onSecondary = Color.White,
-    tertiary = Color(0xFFFF6B6B),
+    tertiary = SakuraPinkLight,
     background = DarkBackground,
     onBackground = TextPrimary,
     surface = DarkSurface,
@@ -27,24 +27,24 @@ private val DarkColorScheme = darkColorScheme(
     surfaceVariant = DarkSurfaceVariant,
     onSurfaceVariant = TextSecondary,
     outline = Divider,
-    outlineVariant = Color(0xFF333333)
+    outlineVariant = Color(0xFF3D2E52)
 )
 
 private val LightColorScheme = lightColorScheme(
-    primary = NetEaseRed,
+    primary = SakuraPink,
     onPrimary = Color.White,
-    primaryContainer = NetEaseRedLight,
+    primaryContainer = SakuraPinkLight,
     onPrimaryContainer = Color.White,
-    secondary = Color(0xFFFF6B6B),
+    secondary = LavenderPurple,
     onSecondary = Color.White,
-    tertiary = Color(0xFFFF8A80),
-    background = Color(0xFFF5F5F5),
+    tertiary = SakuraPinkLight,
+    background = Color(0xFFF8F0F5),
     onBackground = Color(0xFF1C1B1F),
     surface = Color.White,
     onSurface = Color(0xFF1C1B1F),
-    surfaceVariant = Color(0xFFF0F0F0),
+    surfaceVariant = Color(0xFFF0E0EB),
     onSurfaceVariant = Color(0xFF49454F),
-    outline = Color(0xFFE0E0E0),
+    outline = Color(0xFFE0C8D8),
     outlineVariant = Color(0xFFCAC4D0)
 )
 
@@ -59,7 +59,6 @@ fun MyMusicPlayerTheme(
     if (!view.isInEditMode) {
         SideEffect {
             val window = (view.context as Activity).window
-            // 状态栏颜色
             window.statusBarColor = colorScheme.background.toArgb()
             WindowCompat.getInsetsController(window, view).isAppearanceLightStatusBars = !darkTheme
         }
